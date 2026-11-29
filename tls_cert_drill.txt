@@ -1,0 +1,66 @@
+==========================================================================================
+HTTPS 与证书靶场 —— W4 Day4
+==========================================================================================
+
+【第 1 步】连一个真实站点，看 TLS 版本和加密套件
+------------------------------------------------------------------------------------------
+   目标: www.qq.com:443
+   TLS 版本     : TLSv1.3
+   加密套件     : TLS_AES_256_GCM_SHA384
+   套件协议版本 : TLSv1.3
+   观察：这是现代配置——TLSv1.3 把握手压到 1 个往返，且废掉了 RSA 密钥交换等老算法；
+         套件名带 GCM/CHACHA20 表示是 AEAD 加密（同时保证机密性和完整性）
+
+【第 2 步】证书里装了什么（Subject / Issuer / 有效期 / SAN）
+------------------------------------------------------------------------------------------
+   Subject    : {'countryName': 'CN', 'stateOrProvinceName': 'Guangdong', 'localityName': 'Shenzhen', 'organizationName': 'Tencent Technology (Shenzhen) Company Limited', 'commonName': 'www.qq.com'}
+   Issuer     : {'countryName': 'BE', 'organizationName': 'GlobalSign nv-sa', 'commonName': 'GlobalSign Atlas R46 OV TLS CA 2026 Q3'}
+   生效时间   : Sep 20 03:01:29 2026 GMT
+   过期时间   : Apr  7 03:01:28 2027 GMT
+   剩余天数   : 129 天
+   SAN（前8条，共 1 条）: ['DNS:www.qq.com']
+   观察：证书 = 公钥 + 域名(SAN) + 有效期 + CA 签名。
+         SAN 里列了哪些域名，这张证书就只能用于这些域名——域名不匹配就报错
+
+【第 3 步】用错误域名去连 → 证书校验拦截（钓鱼被挡住的原理）
+------------------------------------------------------------------------------------------
+   连接 www.qq.com:443 但声称自己是 evil-bank.example.com
+   ❌ 校验失败：Hostname mismatch, certificate is not valid for 'evil-bank.example.com'.
+      错误码: 62
+   观察：服务器返回的是真证书，但 SAN 里没有 evil-bank.example.com
+         → 客户端判定'你不是我要找的那家'。这就是证书挡住钓鱼的机制
+
+【第 4 步】自签证书：能加密，但客户端不认（加密 ≠ 认证）
+------------------------------------------------------------------------------------------
+   已生成自签证书并起 HTTPS 服务: https://127.0.0.1:8771/
+   证书 Subject: CN=localhost, SAN=DNS:localhost,IP:127.0.0.1
+   verify=True  → ❌ 被拒: certificate verify failed: self-signed certificate
+      （这条报错就是内网自签环境最常见的字符串，抄进 daily）
+   verify=False → 200 成功拿到响应
+   观察：数据确实被加密了（能通信），但客户端无法确认'对面是谁'。
+         自签证书任何人几分钟就能生成一张写着银行域名的 → 所以浏览器必须拒
+
+【第 5 步】同一份密码：HTTP 明文裸奔 vs HTTPS 端口拒绝明文
+------------------------------------------------------------------------------------------
+   ① 发往 HTTP 端口（8770），服务端在 socket 层收到的原始内容：
+      POST /login HTTP/1.1
+      body = user=admin&pwd=Passw0rd2026
+      ⚠️ 密码明文可见。中间人、同 WiFi 的人、运营商日志都能读到
+
+   ② 把同样的明文字节直接发往 HTTPS 端口（8771）：
+      ConnectionResetError: 连接被拒绝或中断
+      观察：HTTPS 端口不会处理明文 HTTP。真实网络上，你看到的是 TLS 记录（二进制）
+            ——这就是为什么抓包工具解不开 HTTPS，除非它自己当中间人装根证书
+
+【第 6 步】三条结论 + 证书校验失败五原因
+------------------------------------------------------------------------------------------
+   ① HTTPS = HTTP + TLS：HTTP 层完全不变，报文被塞进加密管道
+   ② 混合加密：非对称只用来安全递会话密钥，之后全程对称（快）
+   ③ 证书解决'公钥属于谁'：CA 签名 + SAN + 有效期，缺一不可
+
+   证书校验失败五原因（测试清单）：
+   - 证书过期        certificate has expired
+   - 域名不匹配      hostname mismatch / no alternative certificate subject name
+   - 自签名/不受信   self signed certificate / unable to get local issuer
+   - 证书链不完整    unable to get local issuer certificate（浏览器可能正常，App/curl 会挂）
+   - 系统时间错误    certificate is not yet valid
