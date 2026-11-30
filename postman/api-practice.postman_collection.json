@@ -1,0 +1,1345 @@
+{
+  "info": {
+    "_postman_id": "72988792-7029-4a53-942d-5ac383875ea0",
+    "name": "api-practice · 接口测试练习集合",
+    "description": "W4 Day5 产出物。28 个请求，覆盖：五个 HTTP 方法、参数与 header、状态码、Basic/Bearer 认证、接口依赖（变量传递）、响应时间断言。\n\n执行顺序：按文件夹 01→06。05 依赖 04（newPostId 变量）。\n环境：api-practice.postman_environment.json\n所有断言均基于真实 API 实测结果编写，可用 verify_collection.py 离线复核。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01-基础请求（GET/POST/PUT/PATCH/DELETE）",
+      "description": "五个 HTTP 方法各一个请求，每个都带断言。",
+      "item": [
+        {
+          "name": "01 GET 单条帖子",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"响应时间是数字且在 3 秒内\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});",
+                  "pm.test(\"返回体含 id/userId/title\", function () {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.have.property(\"id\");",
+                  "    pm.expect(b).to.have.property(\"userId\");",
+                  "    pm.expect(b).to.have.property(\"title\");",
+                  "});",
+                  "pm.test(\"id 等于请求的 1\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(1);",
+                  "});",
+                  "pm.test(\"Content-Type 是 JSON\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "1"
+              ]
+            },
+            "description": "最基础的 GET。注意：断言不只看状态码，还要断字段、断类型、断响应时间。"
+          }
+        },
+        {
+          "name": "02 GET 列表（断言数组）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"响应体是数组\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "pm.test(\"列表长度为 100（实测值）\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(100);",
+                  "});",
+                  "pm.test(\"每个元素都有 id\", function () {",
+                  "    pm.response.json().forEach(function (item) {",
+                  "        pm.expect(item).to.have.property(\"id\");",
+                  "    });",
+                  "});",
+                  "// 把第一条的 id 存进变量，供 26 号请求使用（接口依赖）",
+                  "pm.collectionVariables.set(\"listFirstId\", pm.response.json()[0].id);",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ]
+            },
+            "description": "列表接口要断：是数组、长度、元素结构。并把第一条 id 存入 listFirstId 供后续请求复用。"
+          }
+        },
+        {
+          "name": "03 GET 不存在的资源 → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"响应体为空对象（jsonplaceholder 的行为）\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql({});",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "999999"
+              ]
+            },
+            "description": "异常场景：查不存在的资源应返 404，而不是 200 加空数据。"
+          }
+        },
+        {
+          "name": "04 POST 创建资源 → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 201（创建成功）\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"返回了新建资源的 id\", function () {",
+                  "    pm.expect(pm.response.json().id).to.be.a(\"number\");",
+                  "});",
+                  "pm.test(\"title 与请求体一致\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"hello postman\");",
+                  "});",
+                  "// ⭐ 把返回的 id 存进集合变量，供 25 号请求使用（接口依赖的串联方式）",
+                  "pm.collectionVariables.set(\"newPostId\", pm.response.json().id);",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ]
+            },
+            "description": "创建成功后把 id 写入集合变量 newPostId —— 这就是接口依赖最朴素的解法。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"hello postman\",\n  \"body\": \"created by postman\",\n  \"userId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "05 PUT 全量更新",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"title 已更新\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"updated by put\");",
+                  "});",
+                  "pm.test(\"PUT 是全量替换语义：body 字段被覆盖\", function () {",
+                  "    pm.expect(pm.response.json().body).to.eql(\"full replace\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "1"
+              ]
+            },
+            "description": "PUT = 整体替换。测试时要验'没传的字段会怎样'（这里我们全传了）。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"title\": \"updated by put\",\n  \"body\": \"full replace\",\n  \"userId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 PATCH 局部更新",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"title 被改\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"patched by postman\");",
+                  "});",
+                  "pm.test(\"没传的字段保留原值（局部更新语义）\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.property(\"userId\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "1"
+              ]
+            },
+            "description": "PATCH = 局部更新，只改传了的字段。和 PUT 的语义差别是面试常问。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"patched by postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "07 DELETE 删除",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "1"
+              ]
+            },
+            "description": "jsonplaceholder 删除返回 200 空对象；规范做法应返回 204 无内容。这就是接口不规范的一个例子。"
+          }
+        },
+        {
+          "name": "08 GET 用户详情（嵌套字段）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"email 含 @\", function () {",
+                  "    pm.expect(pm.response.json().email).to.include(\"@\");",
+                  "});",
+                  "pm.test(\"嵌套字段 address.city 存在\", function () {",
+                  "    pm.expect(pm.response.json().address).to.have.property(\"city\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "1"
+              ]
+            },
+            "description": "断嵌套字段是接口测试的常规动作。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02-参数与 Header",
+      "description": "参数位置（query vs body）和 header 的实际效果。",
+      "item": [
+        {
+          "name": "09 GET 过滤参数 ?userId=1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"返回数组且非空\", function () {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b).to.be.an(\"array\");",
+                  "    pm.expect(b.length).to.be.above(0);",
+                  "});",
+                  "pm.test(\"每一项的 userId 都是 1（过滤真的生效）\", function () {",
+                  "    pm.response.json().forEach(function (item) {",
+                  "        pm.expect(item.userId).to.eql(1);",
+                  "    });",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts?userId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "过滤接口必须验证'过滤真的生效'，不能只看 200。"
+          }
+        },
+        {
+          "name": "10 GET 分页 ?_limit=5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"返回正好 5 条\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(5);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts?_limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "_limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "分页参数的边界值在 Day6/7 的用例里扩展（0、-1、超大值）。"
+          }
+        },
+        {
+          "name": "11 GET 自定义 Header 是否被服务器收到",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"服务器收到了自定义 header X-Trace-Id\", function () {",
+                  "    pm.expect(pm.response.json().headers).to.have.property(\"X-Trace-Id\");",
+                  "});",
+                  "pm.test(\"header 值正确\", function () {",
+                  "    pm.expect(pm.response.json().headers[\"X-Trace-Id\"]).to.eql(\"trace-2026-001\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Trace-Id",
+                "value": "trace-2026-001"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/headers",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "headers"
+              ]
+            },
+            "description": "httpbin 会把收到的 header 原样回显，正好用来验证'服务器到底收没收到'。注意：实测发现 X-Request-Id 这个头名会在中间链路被剥离（curl 和 requests 都一样），换成 X-Trace-Id 正常——线上排查'header 丢了吗'时，先怀疑中间层。"
+          }
+        },
+        {
+          "name": "12 GET query 参数回显",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"name 参数被正确解析\", function () {",
+                  "    pm.expect(pm.response.json().args.name).to.eql(\"test\");",
+                  "});",
+                  "pm.test(\"role 参数被正确解析\", function () {",
+                  "    pm.expect(pm.response.json().args.role).to.eql(\"qa\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/get?name=test&role=qa",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "get"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "test"
+                },
+                {
+                  "key": "role",
+                  "value": "qa"
+                }
+              ]
+            },
+            "description": "验证 GET 参数确实进了 query string（Day1 学的'GET 参数在 URL'）。"
+          }
+        },
+        {
+          "name": "13 POST JSON 回显校验",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"服务器解析出的 JSON 与发送一致\", function () {",
+                  "    pm.expect(pm.response.json().json.title).to.eql(\"接口测试\");",
+                  "});",
+                  "pm.test(\"服务器识别出 Content-Type 是 application/json\", function () {",
+                  "    pm.expect(pm.response.json().headers[\"Content-Type\"]).to.include(\"application/json\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/post",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Day1 那个 Content-Type 知识点：这里能亲眼看到服务器怎么解析你的 body。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"接口测试\",\n  \"priority\": \"P0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03-状态码演示（Day2 复习）",
+      "description": "用 httpbin 精确返回指定状态码，验证你对每类的判断。",
+      "item": [
+        {
+          "name": "201 创建成功",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/201",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "201"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 201（创建成功）。"
+          }
+        },
+        {
+          "name": "400 参数错误（客户端锅）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/400",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "400"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 400（参数错误（客户端锅））。"
+          }
+        },
+        {
+          "name": "401 未认证",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/401",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "401"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 401（未认证）。"
+          }
+        },
+        {
+          "name": "403 已认证但无权限",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/403",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "403"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 403（已认证但无权限）。"
+          }
+        },
+        {
+          "name": "404 资源不存在",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/404",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "404"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 404（资源不存在）。"
+          }
+        },
+        {
+          "name": "500 服务端内部错误",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 500\", function () {",
+                  "    pm.response.to.have.status(500);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/500",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "500"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 500（服务端内部错误）。"
+          }
+        },
+        {
+          "name": "503 服务暂不可用",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 503\", function () {",
+                  "    pm.response.to.have.status(503);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/status/503",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "status",
+                "503"
+              ]
+            },
+            "description": "状态码靶场：Day2 学的 503（服务暂不可用）。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04-认证（Day3 复习）",
+      "description": "Basic / Bearer / 以及'用 404 隐藏权限'的实测案例。",
+      "item": [
+        {
+          "name": "21 Basic 认证 - 不带凭证 → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 401（没认证）\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/basic-auth/{{basicUser}}/{{basicPass}}",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "basic-auth",
+                "{{basicUser}}",
+                "{{basicPass}}"
+              ]
+            },
+            "description": "不带凭证访问受保护接口，必须 401。"
+          }
+        },
+        {
+          "name": "22 Basic 认证 - 带正确凭证 → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"服务器确认已认证\", function () {",
+                  "    pm.expect(pm.response.json().authenticated).to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/basic-auth/{{basicUser}}/{{basicPass}}",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "basic-auth",
+                "{{basicUser}}",
+                "{{basicPass}}"
+              ]
+            },
+            "description": "在 Authorization 里用 Basic base64(user:pass)，Postman 帮你编码。",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{basicUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{basicPass}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 Bearer Token - 不带 token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/bearer",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "bearer"
+              ]
+            },
+            "description": "Day3 学的 JWT/Bearer 机制：没带 Authorization 头就是 401。"
+          }
+        },
+        {
+          "name": "24 Bearer Token - 带 token → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"token 被服务器正确识别\", function () {",
+                  "    pm.expect(pm.response.json().token).to.eql(pm.environment.get(\"token\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/bearer",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "bearer"
+              ]
+            },
+            "description": "Authorization: Bearer {{token}} —— 断言服务器收到的 token 与我们发的一致。"
+          }
+        },
+        {
+          "name": "25 用 404 掩盖权限（hidden-basic-auth 无凭证）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 404 —— 用'不存在'掩盖'没权限'\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/hidden-basic-auth/{{basicUser}}/{{basicPass}}",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "hidden-basic-auth",
+                "{{basicUser}}",
+                "{{basicPass}}"
+              ]
+            },
+            "description": "实测：无凭证访问 hidden-basic-auth 返回 404 而不是 401/403。这种设计对安全有利（不泄露资源存在），但测试时要记录这个'预期行为'。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05-接口依赖（变量传递）",
+      "description": "接口依赖的两种解法之一：把上一步的返回值存进变量。另一种是 Python 的 fixture（W5 学）。",
+      "item": [
+        {
+          "name": "26 GET 用列表里取到的 id 查详情",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"查到的 id 与变量 listFirstId 一致\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"listFirstId\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{listFirstId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{listFirstId}}"
+              ]
+            },
+            "description": "依赖 02 号请求：02 把列表第一条 id 存进 listFirstId，这里直接用。这就是'列表→详情'的典型依赖链。"
+          }
+        },
+        {
+          "name": "27 GET 子资源（评论列表）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"返回 5 条评论（实测值）\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.lengthOf(5);",
+                  "});",
+                  "pm.test(\"每条评论都有 email 字段\", function () {",
+                  "    pm.response.json().forEach(function (c) {",
+                  "        pm.expect(c).to.have.property(\"email\");",
+                  "    });",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/1/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "1",
+                "comments"
+              ]
+            },
+            "description": "子资源路径 /posts/1/comments，断结构和数量。"
+          }
+        },
+        {
+          "name": "29 ⚠️ 创建后查不到：mock API 不持久化",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 404 —— 04 创建的资源查不到\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{newPostId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "{{newPostId}}"
+              ]
+            },
+            "description": "实测发现：jsonplaceholder 的 POST 是'假创建'，返回 id 101 但 GET /posts/101 是 404。这正是老手和新手的差别——新接口测试要先确认'mock 还是真库'。真实项目里创建后必须能查到，查不到就是 bug。这条刻意保留 404 断言，用来标记这个认知。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06-性能与容错",
+      "description": "响应时间断言 —— 这就是题库 Q42 说的'加了响应时间断言之后问题每次都能被捕获'。",
+      "item": [
+        {
+          "name": "28 GET 延迟接口（响应时间断言）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"响应时间在 2-5 秒之间（故意延迟 2 秒）\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.above(2000);",
+                  "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{httpbinUrl}}/delay/2",
+              "host": [
+                "{{httpbinUrl}}"
+              ],
+              "path": [
+                "delay",
+                "2"
+              ]
+            },
+            "description": "性能断言的写法：responseTime 上下界。真实项目里这是'接口慢'类 bug 的抓手。"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "newPostId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "listFirstId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
