@@ -346,7 +346,7 @@ pm.test("每条评论都有 email 字段", function () {
 });
 """, desc="子资源路径 /posts/1/comments，断结构和数量。"),
 
-    req("29 ⚠️ 创建后查不到：mock API 不持久化", "GET",
+    req("28 ⚠️ 创建后查不到：mock API 不持久化", "GET",
         url_obj("{{baseUrl}}/posts/{{newPostId}}", "{{baseUrl}}", ["posts", "{{newPostId}}"]), """
 pm.test("HTTP 404 —— 04 创建的资源查不到", function () {
     pm.response.to.have.status(404);
@@ -358,7 +358,7 @@ pm.test("HTTP 404 —— 04 创建的资源查不到", function () {
 # 06 性能与容错
 # ══════════════════════════════════════════════════════
 f6 = folder("06-性能与容错", [
-    req("28 GET 延迟接口（响应时间断言）", "GET",
+    req("29 GET 延迟接口（响应时间断言）", "GET",
         url_obj("{{httpbinUrl}}/delay/2", "{{httpbinUrl}}", ["delay", "2"]), """
 pm.test("HTTP 200", function () {
     pm.response.to.have.status(200);

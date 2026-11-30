@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "72988792-7029-4a53-942d-5ac383875ea0",
+    "_postman_id": "4ab7470c-9059-422e-a0a5-02ce3b322556",
     "name": "api-practice · 接口测试练习集合",
     "description": "W4 Day5 产出物。28 个请求，覆盖：五个 HTTP 方法、参数与 header、状态码、Basic/Bearer 认证、接口依赖（变量传递）、响应时间断言。\n\n执行顺序：按文件夹 01→06。05 依赖 04（newPostId 变量）。\n环境：api-practice.postman_environment.json\n所有断言均基于真实 API 实测结果编写，可用 verify_collection.py 离线复核。",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -1242,7 +1242,7 @@
           }
         },
         {
-          "name": "29 ⚠️ 创建后查不到：mock API 不持久化",
+          "name": "28 ⚠️ 创建后查不到：mock API 不持久化",
           "event": [
             {
               "listen": "test",
@@ -1286,7 +1286,7 @@
       "description": "响应时间断言 —— 这就是题库 Q42 说的'加了响应时间断言之后问题每次都能被捕获'。",
       "item": [
         {
-          "name": "28 GET 延迟接口（响应时间断言）",
+          "name": "29 GET 延迟接口（响应时间断言）",
           "event": [
             {
               "listen": "test",
