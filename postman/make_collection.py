@@ -326,10 +326,13 @@ f5 = folder("05-接口依赖（变量传递）", [
 pm.test("HTTP 200", function () {
     pm.response.to.have.status(200);
 });
-pm.test("查到的 id 与变量 listFirstId 一致", function () {
-    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get("listFirstId"));
+pm.test("查到的 id 是数字（防止两边都 undefined 时误判相等）", function () {
+    pm.expect(pm.response.json().id).to.be.a("number");
 });
-""", desc="依赖 02 号请求：02 把列表第一条 id 存进 listFirstId，这里直接用。这就是'列表→详情'的典型依赖链。"),
+pm.test("查到的 id 与变量 listFirstId 一致", function () {
+    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get("listFirstId")));
+});
+""", desc="依赖 02 号请求：02 把列表第一条 id 存进 listFirstId，这里直接用。这就是'列表→详情'的典型依赖链。注意第二条断言加了 Number() 和类型断言——否则变量为空时 'undefined == undefined' 会误判通过（实测踩过）。"),
 
     req("27 GET 子资源（评论列表）", "GET",
         url_obj("{{baseUrl}}/posts/1/comments", "{{baseUrl}}", ["posts", "1", "comments"]), """

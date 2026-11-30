@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "4ab7470c-9059-422e-a0a5-02ce3b322556",
+    "_postman_id": "17200d9f-c3d6-45c2-9aeb-49973c8af23b",
     "name": "api-practice · 接口测试练习集合",
     "description": "W4 Day5 产出物。28 个请求，覆盖：五个 HTTP 方法、参数与 header、状态码、Basic/Bearer 认证、接口依赖（变量传递）、响应时间断言。\n\n执行顺序：按文件夹 01→06。05 依赖 04（newPostId 变量）。\n环境：api-practice.postman_environment.json\n所有断言均基于真实 API 实测结果编写，可用 verify_collection.py 离线复核。",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -1165,8 +1165,11 @@
                   "pm.test(\"HTTP 200\", function () {",
                   "    pm.response.to.have.status(200);",
                   "});",
+                  "pm.test(\"查到的 id 是数字（防止两边都 undefined 时误判相等）\", function () {",
+                  "    pm.expect(pm.response.json().id).to.be.a(\"number\");",
+                  "});",
                   "pm.test(\"查到的 id 与变量 listFirstId 一致\", function () {",
-                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"listFirstId\"));",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"listFirstId\")));",
                   "});",
                   ""
                 ]
@@ -1191,7 +1194,7 @@
                 "{{listFirstId}}"
               ]
             },
-            "description": "依赖 02 号请求：02 把列表第一条 id 存进 listFirstId，这里直接用。这就是'列表→详情'的典型依赖链。"
+            "description": "依赖 02 号请求：02 把列表第一条 id 存进 listFirstId，这里直接用。这就是'列表→详情'的典型依赖链。注意第二条断言加了 Number() 和类型断言——否则变量为空时 'undefined == undefined' 会误判通过（实测踩过）。"
           }
         },
         {

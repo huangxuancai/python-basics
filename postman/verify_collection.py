@@ -13,6 +13,7 @@ newman 要装 node 环境，这里用 requests 直接复核。
 import json
 import os
 import re
+import time
 import sys
 from urllib.parse import urlparse
 
@@ -29,12 +30,18 @@ ENVIRONMENT = os.path.join(HERE, "api-practice.postman_environment.json")
 # 变量替换
 # ══════════════════════════════════════════════════════
 def subst(text, variables):
+    """替换 {{var}}。与 Postman 行为对齐：变量不存在或为空时保留字面量，不替换成空串。"""
     if not isinstance(text, str):
         return text
 
     def rep(m):
         key = m.group(1).strip()
-        return str(variables.get(key, m.group(0)))
+        if key not in variables:
+            return m.group(0)
+        val = variables.get(key)
+        if val is None or val == "":
+            return m.group(0)
+        return str(val)
 
     return re.sub(r"\{\{([^}]+)\}\}", rep, text)
 
@@ -64,6 +71,17 @@ def get_path(obj, segs):
 
 def parse_literal(text, variables):
     t = text.strip().rstrip(";").strip()
+    # Number(pm.collectionVariables.get("x")) / Number(pm.environment.get("x"))
+    m = re.match(r'Number\(\s*pm\.(?:collectionVariables|environment)\.get\("([^"]+)"\)\s*\)', t)
+    if m:
+        v = variables.get(m.group(1))
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return v
     m = re.match(r'pm\.environment\.get\("([^"]+)"\)', t)
     if m:
         return variables.get(m.group(1))
@@ -244,7 +262,19 @@ def main():
             kwargs["json"] = body
 
         try:
-            resp = requests.request(r["method"], raw_url, **kwargs)
+            resp = None
+            last_err = None
+            for attempt in range(2):  # 网络抖动重试一次
+                try:
+                    resp = requests.request(r["method"], raw_url, **kwargs)
+                    last_err = None
+                    break
+                except Exception as e:
+                    last_err = e
+                    if attempt == 0:
+                        time.sleep(1.5)
+            if resp is None:
+                raise last_err
         except Exception as e:
             print(f"FAIL  {it['name']}  请求异常: {type(e).__name__}")
             req_fail.append(it["name"])
