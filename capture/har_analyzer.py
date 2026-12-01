@@ -14,6 +14,7 @@ HAR 是什么: 浏览器/Fiddler/Charles 都能把抓到的流量导出成 HTTP 
 4. 安全体检: 明文密码字段、认证头位置（对应 W3 占位用例 TC-LOGIN-W4-01）
 """
 
+import base64
 import json
 import os
 import sys
@@ -22,6 +23,17 @@ from datetime import datetime
 from urllib.parse import urlparse
 
 sys.stdout.reconfigure(encoding="utf-8")
+
+
+def decode_body(content):
+    """HAR 规范允许 content.encoding == 'base64'，此时 text 需要解码才能读。"""
+    text = content.get("text") or ""
+    if content.get("encoding") == "base64" and text:
+        try:
+            return base64.b64decode(text).decode("utf-8", "replace")
+        except Exception:
+            return text
+    return text
 
 # 疑似登录/认证相关的路径关键字
 AUTH_HINTS = ("login", "signin", "sign-in", "auth", "token", "session", "passport", "oauth", "captcha")
@@ -54,7 +66,9 @@ def entry_brief(e):
         "started": e.get("startedDateTime", ""),
         "req_headers": {h.get("name", "").lower(): h.get("value", "") for h in req.get("headers", [])},
         "post": req.get("postData", {}),
-        "text": req.get("postData", {}).get("text", "") or "",
+        "text": decode_body(req.get("postData", {})) if req.get("postData") else "",
+        "resp_text": decode_body(res.get("content", {})),
+        "resp_size": len(decode_body(res.get("content", {}))),
     }
 
 
@@ -155,7 +169,20 @@ def main():
     else:
         print("\n未发现 Authorization/Cookie（可能抓的是公开接口，或认证在别处）")
 
-    # ── 5. 疑似登录链路 ──
+    # ── 5. SSR 检测（数据是否直接内嵌在 HTML 里）──
+    html_entries = [b for b in briefs if "html" in b["mime"] and b["resp_size"] > 50_000]
+    print("\n" + "=" * 96)
+    print("SSR 检测（大体积 HTML 通常意味着数据直接内嵌，不走接口）")
+    print("=" * 96)
+    if html_entries:
+        for b in html_entries:
+            hits = sum(1 for kw in ("keyword", "title", "items", "__INITIAL_STATE__", "__pinia__") if kw in b["resp_text"])
+            print(f"  {b['resp_size'] / 1024:>7.1f} kB  {b['host']}{b['path'][:44]}")
+            print(f"           响应体命中数据关键词 {hits}/5 个 → 这是服务端渲染页面，搜索结果就藏在 HTML 里")
+    else:
+        print("  没抓到大体积 HTML（可能过滤器只看了 Fetch/XHR，或这页是纯 SPA）")
+
+    # ── 6. 疑似登录链路 ──
     auth_chain = [b for b in briefs if any(h in b["path"].lower() for h in AUTH_HINTS)]
     print("\n" + "=" * 96)
     print(f"疑似认证链路（{len(auth_chain)} 条）")
