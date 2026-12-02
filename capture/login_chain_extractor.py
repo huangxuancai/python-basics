@@ -75,28 +75,38 @@ def parse_kv(text):
 
 
 def detect_pwd_form(value):
-    """判断密码字段的形态"""
+    """判断密码字段的形态。先做 URL 解码，因为 form-urlencoded 会把 +/= 编码成 %2B/%3D。"""
     if not value:
         return "空值"
     v = str(value)
+    # form 提交时密码常是 URL 编码后的 base64，先解码
+    import urllib.parse
+    decoded_form = urllib.parse.unquote(v)
+
+    # 长串优先判断：明文密码不会超过 100 字符
+    for cand in (decoded_form, v):
+        if len(cand) > 100 and re.fullmatch(r"[A-Za-z0-9+/=]+", cand):
+            return f"疑似非对称加密（RSA/ECC）——长度 {len(cand)} 字符，远超明文密码"
+        if len(cand) > 60 and re.fullmatch(r"[A-Za-z0-9+/=]+", cand):
+            return f"疑似对称加密或哈希拼接——长度 {len(cand)} 字符"
+
+    v = decoded_form
     if re.fullmatch(r"[0-9a-f]{32}", v):
         return "疑似 MD5（32 位十六进制）"
     if re.fullmatch(r"[0-9a-f]{40}", v):
         return "疑似 SHA1（40 位十六进制）"
     if re.fullmatch(r"[0-9a-f]{64}", v):
         return "疑似 SHA256（64 位十六进制）"
-    if re.fullmatch(r"[A-Za-z0-9+/]{24,}={0,2}", v) and not re.search(r"[^\x00-\x7F]", v):
+    if re.fullmatch(r"[A-Za-z0-9+/]{24,}={0,2}", v):
         try:
-            decoded = base64.b64decode(v + "=" * (-len(v) % 4)).decode("utf-8")
-            if decoded.isprintable():
-                return f"疑似 Base64（解码后: {decoded[:12]}…）"
+            dec = base64.b64decode(v + "=" * (-len(v) % 4)).decode("utf-8")
+            if dec.isprintable():
+                return f"疑似 Base64（解码后: {dec[:12]}…）"
         except Exception:
             pass
-    if re.search(r"[\u4e00-\u9fff]", v):
-        return "含中文，疑似明文"
     if len(v) >= 16 and re.fullmatch(r"[A-Za-z0-9+/=]+", v):
-        return "长串字母数字，疑似 RSA/AES 加密（非明文）"
-    return "明文（长度 %d）" % len(v)
+        return f"长串字母数字（{len(v)} 字符），疑似加密（非明文）"
+    return f"明文（长度 {len(v)}）"
 
 
 def main():
@@ -172,9 +182,11 @@ def main():
     for k, v in kv.items():
         if k.lower() in PWD_FIELDS:
             pwd_found = True
+            form = detect_pwd_form(v)
+            is_plain = form.startswith("明文")
             add(f"   字段 {k} = {mask(v, 8)}（原始长度 {len(str(v))}）")
-            add(f"   形态判定 : {detect_pwd_form(v)}")
-            add(f"   是否明文 : {'❌ 是明文' if '明文' in detect_pwd_form(v) else '✅ 非明文'}")
+            add(f"   形态判定 : {form}")
+            add(f"   是否明文 : {'❌ 是明文（危险）' if is_plain else '✅ 非明文（已加密）'}")
     if not pwd_found:
         add("   没在 body 里找到 password 字段（可能 body 是加密的 / 在 multipart 里）")
     add("   ⚠️ 注意：即使字段值不是明文，也要确认整条链路是 HTTPS（否则上层加密无意义）")
