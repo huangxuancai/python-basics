@@ -12,3 +12,4 @@ venv/
 # 抓包产生的 HAR（单个可能几十 MB，不进仓库；只留分析报告）
 capture/*.har
 !capture/sample-chain.har
+!capture/sample-login.har
