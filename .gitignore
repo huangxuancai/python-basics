@@ -13,3 +13,6 @@ venv/
 capture/*.har
 !capture/sample-chain.har
 !capture/sample-login.har
+
+# pytest 运行缓存
+.pytest_cache/
