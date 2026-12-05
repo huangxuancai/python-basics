@@ -54,7 +54,8 @@ def test_function_scope_new_object_2(fresh_user):
     if len(fc.SEEN) < 2:
         pytest.skip("需要和上一条用例一起跑才能对比两个对象")
 
-    assert fc.SEEN[-1] != fc.SEEN[-2], "两条用例必须拿到不同的对象"
+    # 用 is 比"是不是同一个对象"；== 比的是"内容相等"，可能有巧合，is 没有
+    assert fc.SEEN[-1] is not fc.SEEN[-2], "两条用例必须拿到不同的对象"
     assert fresh_user["vip"] is False, "上一条用例改脏的数据不能传过来"
 
 

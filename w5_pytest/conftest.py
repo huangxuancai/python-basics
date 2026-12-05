@@ -59,7 +59,7 @@ def fresh_user():
     """每条用例一个新用户对象。改坏了不会污染下一条用例。"""
     seq = fc.bump("function")
     user = {"id": seq, "name": f"user{seq}", "vip": False}
-    fc.SEEN.append(id(user))
+    fc.SEEN.append(user)          # 记对象本身：后面对比用 is
     return user
 
 

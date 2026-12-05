@@ -8,7 +8,8 @@
 账本记三样：
     CALLS  —— 每个 fixture 被创建了几次（证明作用域：session 只 1 次，function 每次 1 次）
     ORDER  —— setup / cleanup 的先后顺序（证明 yield 的后置清理真的执行了）
-    SEEN   —— 各用例拿到的对象 id（证明 function 作用域每次给的是新对象）
+    SEEN   —— 各用例拿到的 user 对象本身（证明 function 作用域每次给的是新对象：
+              用 `is` 比身份，比 `id()` 可靠——旧对象被回收后 id 可能被复用）
 """
 
 CALLS = {
@@ -19,7 +20,7 @@ CALLS = {
 }
 
 ORDER = []            # [("setup", "temp_file"), ("cleanup", "temp_file"), ...]
-SEEN = []             # fresh_user 每次返回对象的 id()
+SEEN = []             # fresh_user 每次返回的对象本身（直接比 is，避免 id 复用）
 
 
 def bump(key: str) -> int:
