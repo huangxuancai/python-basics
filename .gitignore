@@ -16,3 +16,4 @@ capture/*.har
 
 # pytest 运行缓存
 .pytest_cache/
+pytest-of-*/
