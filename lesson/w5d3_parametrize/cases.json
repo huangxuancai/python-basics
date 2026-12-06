@@ -1,0 +1,35 @@
+{
+  "_说明": "Day3 数据驱动示例：用例数据放这里，测试代码里不写死。W6 会升级成 YAML/Excel。",
+  "phone_cases": [
+    {
+      "name": "normal-11",
+      "value": "13812345678",
+      "expected": true
+    },
+    {
+      "name": "too-short-10",
+      "value": "1381234567",
+      "expected": false
+    },
+    {
+      "name": "too-long-12",
+      "value": "138123456789",
+      "expected": false
+    },
+    {
+      "name": "bad-prefix",
+      "value": "12812345678",
+      "expected": false
+    },
+    {
+      "name": "has-letter",
+      "value": "1381234567a",
+      "expected": false
+    },
+    {
+      "name": "empty",
+      "value": "",
+      "expected": false
+    }
+  ]
+}
